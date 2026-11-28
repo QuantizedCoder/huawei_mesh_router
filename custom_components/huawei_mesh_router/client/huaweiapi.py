@@ -104,10 +104,18 @@ def _to_channel(data: dict[str, Any]) -> int | None:
 def _to_router_status(
     items: list[dict[str, Any]], first_is_total: bool
 ) -> HuaweiRouterStatus:
-    """Convert 'processstatus' items (percent values) to the router status."""
-    # The router UI shows items[0] as the total when
-    # modcap.isSupportShowCpuMemoryStatus == 1, otherwise a per-process list.
-    if first_is_total:
+    """Convert 'processstatus' items (percent values) to the router status.
+
+    Example from a HUAWEI WiFi BE3 (modcap.isSupportShowCpuMemoryStatus == 0):
+    [{"CpuUsage": 5, "MemUsage": 37, "Icon": "", "Name": "Total"},
+     {"CpuUsage": 5, "MemUsage": 20, "Icon": "system", "Name": "..."}, ...]
+    The per-process items are already included in the "Total" item,
+    so adding them up counts every value twice.
+    """
+    total = [i for i in items if str(i.get("Name", "")).lower() == "total"]
+    if total:
+        items = total[:1]
+    elif first_is_total:
         items = items[:1]
     return HuaweiRouterStatus(
         cpu_usage=min(100.0, round(sum(float(i.get("CpuUsage", 0)) for i in items), 1)),
